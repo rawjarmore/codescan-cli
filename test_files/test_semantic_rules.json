@@ -1,0 +1,22 @@
+[
+  {
+    "item_id": "SEM_TEST_001",
+    "category": "SQL注入检测",
+    "severity": "critical",
+    "description": "检测用户输入直接拼接到SQL语句中的漏洞",
+    
+    "analysis_scope": {
+      "file_patterns": ["**/*Controller*.java"],
+      "keyword_hints": ["SELECT", "INSERT", "UPDATE", "DELETE"],
+      "max_files": 5
+    },
+    
+    "check_points": [
+      "检查SQL语句是否使用字符串拼接",
+      "检查用户输入是否直接嵌入SQL",
+      "确认是否使用参数化查询"
+    ],
+    
+    "suggested_action": "使用PreparedStatement进行参数化查询"
+  }
+]

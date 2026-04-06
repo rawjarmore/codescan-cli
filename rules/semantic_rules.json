@@ -1,0 +1,98 @@
+[
+  {
+    "item_id": "SEM_001",
+    "category": "跨过程污点分析",
+    "severity": "critical",
+    "description": "检测用户输入数据经过多个方法调用、字段赋值、集合转换、字符串处理后，最终流入危险函数（如SQL执行、命令执行、XXE解析）的安全漏洞。典型场景包括：Controller层接收参数→Service层业务处理→通过DTO/Entity字段传递→DAO层拼接SQL。",
+    
+    "analysis_scope": {
+      "file_patterns": ["**/*Controller.java", "**/*Service*.java", "**/*DAO*.java", "**/*Mapper*.java"],
+      "keyword_hints": ["@RequestBody", "@RequestParam", "@PathVariable", "executeQuery", "Runtime.exec"],
+      "max_files": 20
+    },
+    
+    "check_points": [
+      "检查DTO/VO对象中所有String类型字段是否都有对应的输入验证注解（如@Pattern、@Size）",
+      "审查DAO层所有SQL拼接点，确认是否存在绕过PreparedStatement的拼接逻辑（特别是通过Map、List等集合间接传入的参数）",
+      "验证Service层中名为sanitize/filter/validate的方法是否真正实现了对应威胁模型的防御",
+      "检查是否存在AOP/拦截器对特定注解的方法进行统一参数净化，确认注解覆盖范围是否完整"
+    ],
+    
+    "content_excerpt": "// UserController.java\npublic Response createOrder(@RequestBody OrderRequest req) {\n    OrderDTO dto = new OrderDTO();\n    dto.setCustomerName(req.getName());  // 污染源进入DTO\n    return orderService.process(dto);\n}\n\n// OrderService.java\npublic Response process(OrderDTO dto) {\n    Map<String, Object> params = new HashMap<>();\n    params.put(\"name\", sanitize(dto.getCustomerName()));  // 看似净化，但...\n    params.put(\"ext\", dto.getExtension());  // 另一个字段未净化\n    return dao.query(params);\n}\n\n// OrderDAO.java\npublic List<Order> query(Map params) {\n    String sql = \"SELECT * FROM orders WHERE ext = '\" + params.get(\"ext\") + \"'\";\n    return jdbc.query(sql);  // 注入点：ext字段全程未净化\n}",
+    
+    "example_explanation": "ext字段从Controller传入，经过Service层处理，最终在DAO层拼接SQL，全程未净化导致SQL注入",
+    
+    "reason_why_not_regex": [
+      "上下文敏感性：正则无法追踪变量在多个方法间的传递路径",
+      "字段敏感性：无法区分对象不同字段的污染状态",
+      "过程间分析：正则局限于单文件/单方法，无法跨越多个层级的调用链",
+      "净化规则识别：无法语义理解sanitize()函数是否真正消除了威胁"
+    ],
+    
+    "suggested_action": "1. 使用PreparedStatement参数化查询；2. 对DTO字段实施输入验证；3. 引入安全扫描工具（如CodeQL）进行数据流分析"
+  },
+  {
+    "item_id": "SEM_002",
+    "category": "并发访问竞态条件",
+    "severity": "high",
+    "description": "检测多线程环境下，由于非原子性的\"检查-然后-行动\"（Check-Then-Act）模式或复合操作（Read-Modify-Write）导致的竞态条件（Race Condition）。",
+    
+    "analysis_scope": {
+      "file_patterns": ["**/*.java"],
+      "keyword_hints": ["synchronized", "volatile", "ConcurrentHashMap", "AtomicInteger", "Thread", "ExecutorService"],
+      "max_files": 15
+    },
+    
+    "check_points": [
+      "检查所有单例模式实现，确认实例字段是否标记为volatile，或是否使用枚举/静态内部类模式替代DCL",
+      "审查所有对ConcurrentHashMap的使用，确认不存在'先检查再操作'的复合模式（应使用putIfAbsent、computeIfAbsent等原子方法）",
+      "检查所有集合类的声明处，确认若为静态字段或实例字段但多线程共享，是否使用了线程安全的集合",
+      "检查lambda表达式或匿名内部类对外部变量的捕获，确认是否存在可变状态共享"
+    ],
+    
+    "content_excerpt": "// 场景1：失效的双重检查锁定\npublic class Singleton {\n    private static Singleton instance;  // 缺少volatile！\n    public static Singleton getInstance() {\n        if (instance == null) {\n            synchronized (Singleton.class) {\n                if (instance == null) {\n                    instance = new Singleton();\n                }\n            }\n        }\n        return instance;\n    }\n}\n\n// 场景2：复合操作导致的数据丢失\npublic void incrementCounter() {\n    Integer current = counterMap.get(\"hits\");\n    if (current == null) {\n        counterMap.put(\"hits\", 1);  // 两个线程可能都进入此分支\n    } else {\n        counterMap.put(\"hits\", current + 1);  // 非原子操作\n    }\n}",
+    
+    "example_explanation": "DCL缺少volatile导致可能看到半初始化对象；HashMap的非原子复合操作导致计数丢失",
+    
+    "reason_why_not_regex": [
+      "内存模型语义：正则无法理解JMM中的Happens-Before关系和指令重排序",
+      "执行路径组合爆炸：竞态条件依赖于特定的线程交错时序",
+      "上下文路径敏感性：需要分析控制流图中的分支条件与锁获取的依赖关系",
+      "复合操作边界识别：无法识别跨多行代码但逻辑上应为原子的操作序列"
+    ],
+    
+    "suggested_action": "1. 使用java.util.concurrent.atomic替代复合操作；2. 单例使用枚举或静态内部类模式；3. 启用ThreadSanitizer进行动态检测"
+  },
+  {
+    "item_id": "SEM_003",
+    "category": "业务逻辑漏洞",
+    "severity": "high",
+    "description": "检测业务逻辑层面的安全漏洞，如权限绕过、支付金额篡改、优惠券重复使用、订单状态机异常等。这类问题需要理解业务上下文才能判断。",
+    
+    "analysis_scope": {
+      "file_patterns": ["**/*Controller.java", "**/*Service*.java"],
+      "keyword_hints": ["@PreAuthorize", "isAdmin", "getUserId", "getPrice", "getAmount", "coupon", "discount"],
+      "max_files": 15
+    },
+    
+    "check_points": [
+      "检查涉及金额计算的代码，确认是否使用BigDecimal且设置了正确的精度和舍入模式",
+      "审查优惠券/积分等资源的使用逻辑，确认是否有重复使用的风险",
+      "检查订单状态流转逻辑，确认是否存在跳过中间状态的可能",
+      "验证权限检查是否在服务端执行，而非仅依赖前端"
+    ],
+    
+    "content_excerpt": "// 漏洞示例：金额计算精度问题\npublic BigDecimal calculateTotal(int quantity, double price) {\n    return BigDecimal.valueOf(quantity * price);  // double精度丢失！\n}\n\n// 正确做法\npublic BigDecimal calculateTotal(int quantity, BigDecimal price) {\n    return price.multiply(BigDecimal.valueOf(quantity));\n}",
+    
+    "example_explanation": "使用double进行金额计算会导致精度丢失，应使用BigDecimal",
+    
+    "reason_why_not_regex": [
+      "业务上下文理解：需要理解什么是'金额'、什么是'优惠券'",
+      "状态机分析：需要分析订单状态的所有可能流转路径",
+      "权限模型理解：需要理解系统的角色权限模型",
+      "跨方法逻辑：业务逻辑通常跨越多个方法"
+    ],
+    
+    "suggested_action": "1. 金额统一使用BigDecimal；2. 优惠券使用添加唯一性约束；3. 订单状态使用状态机模式管理"
+  }
+]

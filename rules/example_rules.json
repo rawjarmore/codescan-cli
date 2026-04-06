@@ -1,0 +1,182 @@
+[
+  {
+    "rule_id": "SEC_001",
+    "rule_name": "硬编码密码检测",
+    "category": "Security",
+    "severity": "critical",
+    "description": "检测代码中可能存在的硬编码密码、密钥或敏感凭据",
+    "pattern": "(password|passwd|pwd|secret|api_key|apikey|token)\\s*[=:]\\s*['\"][^'\"]+['\"]",
+    "pattern_explanation": "匹配 password/api_key 等关键字后跟赋值的字符串字面量",
+    "suggested_fix": "使用环境变量或配置文件存储敏感信息，避免硬编码",
+    "fix_example": {
+      "before": "password = \"my_secret_password\"",
+      "after": "password = os.environ.get('DB_PASSWORD')"
+    },
+    "limitations": ["可能误报测试代码中的模拟数据", "无法检测动态生成的密码"]
+  },
+  {
+    "rule_id": "SEC_002",
+    "rule_name": "SQL 注入风险",
+    "category": "Security",
+    "severity": "critical",
+    "description": "检测可能存在的 SQL 注入漏洞",
+    "pattern": "(execute|cursor\\.execute|query)\\s*\\(\\s*['\"].*\\+|\\.format\\(|%s|%\\s",
+    "pattern_explanation": "匹配 execute 方法中使用字符串拼接或格式化的方式构建 SQL",
+    "suggested_fix": "使用参数化查询或 ORM 框架",
+    "fix_example": {
+      "before": "cursor.execute(\"SELECT * FROM users WHERE id = \" + user_id)",
+      "after": "cursor.execute(\"SELECT * FROM users WHERE id = %s\", (user_id,))"
+    },
+    "limitations": ["可能误报非 SQL 的 execute 调用"]
+  },
+  {
+    "rule_id": "SEC_003",
+    "rule_name": "eval/exec 使用检测",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测 eval() 或 exec() 的使用，可能存在代码注入风险",
+    "pattern": "\\b(eval|exec)\\s*\\(",
+    "pattern_explanation": "匹配 eval 或 exec 函数调用",
+    "suggested_fix": "避免使用 eval/exec，考虑使用 ast.literal_eval 或其他安全的替代方案",
+    "fix_example": {
+      "before": "result = eval(user_input)",
+      "after": "import ast\\nresult = ast.literal_eval(user_input)"
+    },
+    "limitations": ["某些情况下 eval 是必要的（如动态配置解析）"]
+  },
+  {
+    "rule_id": "SEC_004",
+    "rule_name": "不安全的随机数生成",
+    "category": "Security",
+    "severity": "medium",
+    "description": "检测使用不安全的随机数生成器处理安全敏感操作",
+    "pattern": "import random.*\\b(random\\.(random|randint|choice|sample)\\b|from random import)",
+    "pattern_explanation": "匹配导入 random 模块并用于可能的安全敏感场景",
+    "suggested_fix": "对于安全敏感场景，使用 secrets 模块或 os.urandom",
+    "fix_example": {
+      "before": "import random\\ntoken = random.randint(1000, 9999)",
+      "after": "import secrets\\ntoken = secrets.randbelow(9000) + 1000"
+    },
+    "limitations": ["非安全场景使用 random 是合理的"]
+  },
+  {
+    "rule_id": "SEC_005",
+    "rule_name": "HTTP 明文传输",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测使用 HTTP 而非 HTTPS 传输敏感数据",
+    "pattern": "['\"]http://[^'\"]+['\"]",
+    "pattern_explanation": "匹配字符串中的 http:// URL",
+    "suggested_fix": "使用 HTTPS 替代 HTTP，特别是传输敏感数据时",
+    "fix_example": {
+      "before": "api_url = \"http://api.example.com/data\"",
+      "after": "api_url = \"https://api.example.com/data\""
+    },
+    "limitations": ["内网服务或测试环境可能使用 HTTP", "某些资源文件可能不需要 HTTPS"]
+  },
+  {
+    "rule_id": "PERF_001",
+    "rule_name": "循环内数据库查询",
+    "category": "Performance",
+    "severity": "high",
+    "description": "检测循环内执行数据库查询导致的 N+1 问题",
+    "pattern": "for\\s+\\w+\\s+in\\s+.*:\\s*\\n\\s+.*\\.(query|execute|get|filter|find)",
+    "pattern_explanation": "匹配 for 循环内调用数据库查询方法",
+    "suggested_fix": "使用批量查询或预加载关联数据",
+    "fix_example": {
+      "before": "for user_id in user_ids:\\n    user = db.query(User).get(user_id)",
+      "after": "users = db.query(User).filter(User.id.in_(user_ids)).all()"
+    },
+    "limitations": ["正则难以准确识别真正的数据库查询"]
+  },
+  {
+    "rule_id": "PERF_002",
+    "rule_name": "正则表达式重复编译",
+    "category": "Performance",
+    "severity": "medium",
+    "description": "检测循环内重复编译正则表达式",
+    "pattern": "for\\s+.*:\\s*\\n\\s+.*re\\.(compile|match|search|findall)\\s*\\(",
+    "pattern_explanation": "匹配 for 循环内调用 re 函数",
+    "suggested_fix": "将正则表达式编译移到循环外部",
+    "fix_example": {
+      "before": "for text in texts:\\n    if re.match(r'pattern', text):",
+      "after": "pattern = re.compile(r'pattern')\\nfor text in texts:\\n    if pattern.match(text):"
+    },
+    "limitations": ["简单的正则调用可能不需要预编译"]
+  },
+  {
+    "rule_id": "QUAL_001",
+    "rule_name": "TODO/FIXME/HACK 注释",
+    "category": "Quality",
+    "severity": "info",
+    "description": "检测代码中的 TODO、FIXME、HACK 等待处理标记",
+    "pattern": "#\\s*(TODO|FIXME|HACK|XXX|BUG|WORKAROUND)\\b",
+    "pattern_explanation": "匹配注释中的待处理标记关键字",
+    "suggested_fix": "定期清理或创建对应的 Issue 跟踪",
+    "fix_example": {
+      "before": "# TODO: 优化这个函数",
+      "after": "// GitHub Issue #123: 优化 XXX 函数性能"
+    },
+    "limitations": ["这是提醒而非真正的问题"]
+  },
+  {
+    "rule_id": "QUAL_002",
+    "rule_name": "过长函数检测",
+    "category": "Quality",
+    "severity": "medium",
+    "description": "检测可能过长的函数定义（超过 50 行）",
+    "pattern": "def\\s+\\w+\\s*\\([^)]*\\)\\s*:",
+    "pattern_explanation": "匹配函数定义，需要配合行数统计使用",
+    "suggested_fix": "将长函数拆分为更小的、职责单一的函数",
+    "fix_example": {
+      "before": "def process_data(data):\\n    # 100+ 行代码",
+      "after": "def process_data(data):\\n    validated = validate_data(data)\\n    transformed = transform_data(validated)\\n    return save_data(transformed)"
+    },
+    "limitations": ["正则无法直接判断函数长度，需要额外处理"]
+  },
+  {
+    "rule_id": "QUAL_003",
+    "rule_name": "通配符异常捕获",
+    "category": "Quality",
+    "severity": "medium",
+    "description": "检测捕获所有异常但不做处理的情况",
+    "pattern": "except\\s*(Exception|BaseException)?\\s*:\\s*\\n\\s*pass",
+    "pattern_explanation": "匹配 except 后直接 pass 的空异常处理",
+    "suggested_fix": "至少记录异常日志，或捕获特定异常类型",
+    "fix_example": {
+      "before": "try:\\n    risky_operation()\\nexcept Exception:\\n    pass",
+      "after": "try:\\n    risky_operation()\\nexcept SpecificError as e:\\n    logger.error(f\"操作失败: {e}\")\\n    raise"
+    },
+    "limitations": ["某些情况下空异常处理是故意的"]
+  },
+  {
+    "rule_id": "CONFIG_001",
+    "rule_name": "硬编码配置值",
+    "category": "Configuration",
+    "severity": "medium",
+    "description": "检测硬编码的配置值（IP、端口、路径等）",
+    "pattern": "(host|port|url|path|dir)\\s*[=:]\\s*['\"][^'\"]+['\"]",
+    "pattern_explanation": "匹配 host/port/url 等配置关键字后的字符串赋值",
+    "suggested_fix": "使用配置文件或环境变量管理配置",
+    "fix_example": {
+      "before": "DB_HOST = \"192.168.1.100\"",
+      "after": "DB_HOST = os.environ.get('DB_HOST', 'localhost')"
+    },
+    "limitations": ["默认值或本地开发配置可能是合理的"]
+  },
+  {
+    "rule_id": "DEPR_001",
+    "rule_name": "已弃用 API 使用",
+    "category": "Deprecation",
+    "severity": "low",
+    "description": "检测使用已弃用的 Python 模块或函数",
+    "pattern": "import\\s+(optparse|imp|formatter|fpformat)\\b|from\\s+(optparse|imp|formatter|fpformat)\\s+import",
+    "pattern_explanation": "匹配导入已弃用的 Python 标准库模块",
+    "suggested_fix": "使用推荐的替代模块",
+    "fix_example": {
+      "before": "from optparse import OptionParser",
+      "after": "from argparse import ArgumentParser"
+    },
+    "limitations": ["旧代码可能需要保持兼容性"]
+  }
+]

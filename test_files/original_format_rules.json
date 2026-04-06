@@ -1,0 +1,20 @@
+{
+  "non_extractable_patterns": [
+    {
+      "item_id": "ITEM_001",
+      "category": "SQL注入漏洞",
+      "description": "检测用户输入经过多个方法调用后最终流入SQL执行的安全漏洞",
+      "content_excerpt": "// UserController.java\npublic Response login(@RequestParam String username, @RequestParam String password) {\n    String sql = \"SELECT * FROM users WHERE username='\" + username + \"'\";\n    return jdbcTemplate.query(sql);\n}",
+      "reason_why_not_regex": "正则无法追踪变量在多个方法间的传递路径，无法区分已净化和未净化的数据流，无法跨越Controller→Service→DAO的调用链",
+      "detection_approach": "使用LLM分析代码上下文，识别用户输入到SQL执行的数据流路径",
+      "suggested_action": "使用PreparedStatement参数化查询，避免字符串拼接",
+      "manual_check_points": [
+        "检查Controller层接收的用户输入参数",
+        "检查Service层是否有数据净化逻辑",
+        "检查DAO层SQL拼接点是否使用参数化查询"
+      ],
+      "file_patterns": ["**/*.java"],
+      "keyword_hints": ["SELECT", "INSERT", "UPDATE", "DELETE", "sql"]
+    }
+  ]
+}

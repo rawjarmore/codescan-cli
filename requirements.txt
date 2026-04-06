@@ -1,0 +1,9 @@
+# 核心依赖
+openai>=1.0.0           # OpenAI 格式 LLM 客户端
+pyyaml>=6.0             # 配置文件解析
+tqdm>=4.65.0            # 进度条显示
+colorama>=0.4.6         # Windows 终端颜色支持
+
+# 可选依赖（性能优化）
+# hyperscan>=0.7.0      # 高性能正则引擎（Linux/Mac）
+# orjson>=3.9.0         # 快速 JSON 解析

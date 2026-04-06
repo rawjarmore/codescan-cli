@@ -1,0 +1,227 @@
+[
+  {
+    "rule_id": "JAVA_SEC_001",
+    "rule_name": "SQL 注入 - 字符串拼接",
+    "category": "Security",
+    "severity": "critical",
+    "description": "检测使用字符串拼接构建 SQL 查询，存在 SQL 注入风险",
+    "pattern": "(executeQuery|executeUpdate|execute|query)\\s*\\(\\s*[\"'].*\\+|\\.(query|update|execute)\\s*\\(\\s*[\"'].*\\+",
+    "pattern_explanation": "匹配 executeQuery/query 等方法中使用 + 号拼接字符串",
+    "suggested_fix": "使用 PreparedStatement 参数化查询",
+    "fix_example": {
+      "before": "String sql = \"SELECT * FROM users WHERE id = \" + userId;",
+      "after": "PreparedStatement ps = conn.prepareStatement(\"SELECT * FROM users WHERE id = ?\");\\nps.setString(1, userId);"
+    },
+    "limitations": ["可能误报非 SQL 的字符串拼接"]
+  },
+  {
+    "rule_id": "JAVA_SEC_002",
+    "rule_name": "SQL 注入 - String.format",
+    "category": "Security",
+    "severity": "critical",
+    "description": "检测使用 String.format 构建 SQL 查询",
+    "pattern": "String\\.format\\s*\\(\\s*[\"'].*SELECT|INSERT|UPDATE|DELETE|WHERE",
+    "pattern_explanation": "匹配 String.format 中包含 SQL 关键字",
+    "suggested_fix": "使用 PreparedStatement 参数化查询",
+    "fix_example": {
+      "before": "String sql = String.format(\"SELECT * FROM users WHERE name = '%s'\", name);",
+      "after": "PreparedStatement ps = conn.prepareStatement(\"SELECT * FROM users WHERE name = ?\");\\nps.setString(1, name);"
+    },
+    "limitations": ["可能误报注释中的 SQL"]
+  },
+  {
+    "rule_id": "JAVA_SEC_003",
+    "rule_name": "命令注入风险",
+    "category": "Security",
+    "severity": "critical",
+    "description": "检测 Runtime.exec 或 ProcessBuilder 中的命令注入风险",
+    "pattern": "(Runtime\\.getRuntime\\(\\)\\.exec|ProcessBuilder)\\s*\\(.*\\+|ProcessBuilder\\s*\\(.*Arrays\\.asList\\(",
+    "pattern_explanation": "匹配 Runtime.exec 或 ProcessBuilder 中使用字符串拼接",
+    "suggested_fix": "使用白名单验证命令参数，避免直接拼接用户输入",
+    "fix_example": {
+      "before": "Runtime.getRuntime().exec(\"ping \" + userInput);",
+      "after": "// 验证 userInput 只包含合法字符\\nif (!userInput.matches(\"[a-zA-Z0-9.]+\")) throw new IllegalArgumentException();\\nRuntime.getRuntime().exec(new String[]{\"ping\", \"-c\", \"1\", userInput});"
+    },
+    "limitations": ["某些场景命令拼接是必要的"]
+  },
+  {
+    "rule_id": "JAVA_SEC_004",
+    "rule_name": "XXE 漏洞检测",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测 XML 解析器未禁用外部实体",
+    "pattern": "(DocumentBuilderFactory|SAXParserFactory|XMLInputFactory)\\.(newInstance|newFactory)\\s*\\(\\s*\\)",
+    "pattern_explanation": "匹配创建 XML 解析工厂但未设置安全属性",
+    "suggested_fix": "禁用 DTD 和外部实体：factory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true)",
+    "fix_example": {
+      "before": "DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();",
+      "after": "DocumentBuilderFactory factory = DocumentBuilderFactory.newInstance();\\nfactory.setFeature(\"http://apache.org/xml/features/disallow-doctype-decl\", true);\\nfactory.setFeature(\"http://xml.org/sax/features/external-general-entities\", false);"
+    },
+    "limitations": ["需要检查后续是否设置了安全属性"]
+  },
+  {
+    "rule_id": "JAVA_SEC_005",
+    "rule_name": "不安全的反序列化",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测使用 ObjectInputStream 反序列化不受信任的数据",
+    "pattern": "new\\s+ObjectInputStream\\s*\\(",
+    "pattern_explanation": "匹配创建 ObjectInputStream 对象",
+    "suggested_fix": "使用白名单验证反序列化的类，或使用 JSON 等安全格式",
+    "fix_example": {
+      "before": "ObjectInputStream ois = new ObjectInputStream(inputStream);",
+      "after": "// 使用 JSON 替代 Java 序列化\\nObjectMapper mapper = new ObjectMapper();\\nMyObject obj = mapper.readValue(inputStream, MyObject.class);"
+    },
+    "limitations": ["某些场景需要使用 Java 序列化"]
+  },
+  {
+    "rule_id": "JAVA_SEC_006",
+    "rule_name": "硬编码密码/密钥",
+    "category": "Security",
+    "severity": "critical",
+    "description": "检测代码中硬编码的密码、密钥或敏感信息",
+    "pattern": "(password|passwd|secret|api_key|apikey|token|private_key)\\s*=\\s*[\"'][^\"']+[\"']",
+    "pattern_explanation": "匹配密码/密钥等关键字后的字符串赋值",
+    "suggested_fix": "使用环境变量或配置中心存储敏感信息",
+    "fix_example": {
+      "before": "private String password = \"admin123\";",
+      "after": "private String password = System.getenv(\"DB_PASSWORD\");"
+    },
+    "limitations": ["可能误报测试代码或默认值"]
+  },
+  {
+    "rule_id": "JAVA_SEC_007",
+    "rule_name": "弱加密算法",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测使用 MD5、SHA1 等弱加密算法",
+    "pattern": "(MessageDigest\\.getInstance|Cipher\\.getInstance)\\s*\\(\\s*[\"'](MD5|SHA1|DES|RC4)[\"']",
+    "pattern_explanation": "匹配获取 MD5/SHA1/DES/RC4 等弱算法实例",
+    "suggested_fix": "使用 SHA-256 或更强的算法，密码存储使用 bcrypt",
+    "fix_example": {
+      "before": "MessageDigest md = MessageDigest.getInstance(\"MD5\");",
+      "after": "MessageDigest md = MessageDigest.getInstance(\"SHA-256\");"
+    },
+    "limitations": ["某些场景需要兼容旧系统"]
+  },
+  {
+    "rule_id": "JAVA_SEC_008",
+    "rule_name": "路径遍历漏洞",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测文件操作中可能的路径遍历漏洞",
+    "pattern": "new\\s+(File|FileInputStream|FileOutputStream)\\s*\\(.*\\+|Paths\\.get\\s*\\(.*\\+",
+    "pattern_explanation": "匹配文件路径使用字符串拼接",
+    "suggested_fix": "验证和规范化文件路径，防止 ../ 攻击",
+    "fix_example": {
+      "before": "File file = new File(baseDir + \"/\" + userInput);",
+      "after": "Path path = Paths.get(baseDir, userInput).normalize();\\nif (!path.startsWith(Paths.get(baseDir))) {\\n    throw new SecurityException(\"Invalid path\");\\n}\\nFile file = path.toFile();"
+    },
+    "limitations": ["需要检查是否进行了路径验证"]
+  },
+  {
+    "rule_id": "JAVA_SEC_009",
+    "rule_name": "XSS 漏洞 - 直接输出用户输入",
+    "category": "Security",
+    "severity": "high",
+    "description": "检测直接将用户输入输出到响应中",
+    "pattern": "(response\\.getWriter\\(\\)\\.print|response\\.getOutputStream\\(\\)\\.write|out\\.print)\\s*\\(.*request\\.getParameter",
+    "pattern_explanation": "匹配直接输出 request.getParameter 的内容",
+    "suggested_fix": "对输出内容进行 HTML 编码",
+    "fix_example": {
+      "before": "response.getWriter().print(request.getParameter(\"name\"));",
+      "after": "String name = request.getParameter(\"name\");\\nresponse.getWriter().print(StringEscapeUtils.escapeHtml4(name));"
+    },
+    "limitations": ["可能误报已编码的情况"]
+  },
+  {
+    "rule_id": "JAVA_SEC_010",
+    "rule_name": "CSRF 漏洞检测",
+    "category": "Security",
+    "severity": "medium",
+    "description": "检测缺少 CSRF 保护的敏感操作",
+    "pattern": "@RequestMapping.*method\\s*=\\s*RequestMethod\\.(POST|PUT|DELETE)",
+    "pattern_explanation": "匹配 POST/PUT/DELETE 请求映射",
+    "suggested_fix": "添加 CSRF token 验证",
+    "fix_example": {
+      "before": "@RequestMapping(value = \"/delete\", method = RequestMethod.POST)",
+      "after": "@RequestMapping(value = \"/delete\", method = RequestMethod.POST)\\n// 添加 @CsrfTokenRequired 注解或在 Security 配置中启用 CSRF 保护"
+    },
+    "limitations": ["需要检查是否在其他地方进行了 CSRF 防护"]
+  },
+  {
+    "rule_id": "JAVA_PERF_001",
+    "rule_name": "循环内数据库查询",
+    "category": "Performance",
+    "severity": "high",
+    "description": "检测循环内执行数据库查询导致的 N+1 问题",
+    "pattern": "for\\s*\\([^)]+\\)\\s*\\{[^}]*\\.(query|findById|getOne|findOne)\\s*\\(",
+    "pattern_explanation": "匹配 for 循环内的数据库查询调用",
+    "suggested_fix": "使用批量查询或 JOIN 查询",
+    "fix_example": {
+      "before": "for (Long id : ids) {\\n    User user = userRepository.findById(id);\\n}",
+      "after": "List<User> users = userRepository.findAllById(ids);"
+    },
+    "limitations": ["正则难以准确匹配循环体"]
+  },
+  {
+    "rule_id": "JAVA_QUAL_001",
+    "rule_name": "空指针风险 - 未检查的调用",
+    "category": "Quality",
+    "severity": "medium",
+    "description": "检测可能的空指针异常",
+    "pattern": "(\\.get|\\.get[A-Z][a-z]+)\\s*\\([^)]*\\)\\s*\\.",
+    "pattern_explanation": "匹配 get 方法调用后直接调用其他方法",
+    "suggested_fix": "使用 Optional 或添加空值检查",
+    "fix_example": {
+      "before": "String name = map.get(\"key\").toString();",
+      "after": "String name = Optional.ofNullable(map.get(\"key\")).map(Object::toString).orElse(\"\");"
+    },
+    "limitations": ["可能误报已知非空的情况"]
+  },
+  {
+    "rule_id": "JAVA_QUAL_002",
+    "rule_name": "资源泄漏风险",
+    "category": "Quality",
+    "severity": "medium",
+    "description": "检测可能的资源泄漏（未关闭的流/连接）",
+    "pattern": "new\\s+(FileInputStream|FileOutputStream|BufferedReader|Connection|Statement)\\s*\\([^)]*\\)\\s*;",
+    "pattern_explanation": "匹配创建资源对象但可能未在 finally 块中关闭",
+    "suggested_fix": "使用 try-with-resources 自动关闭资源",
+    "fix_example": {
+      "before": "Connection conn = dataSource.getConnection();\\n// 使用 conn",
+      "after": "try (Connection conn = dataSource.getConnection()) {\\n    // 使用 conn\\n} // 自动关闭"
+    },
+    "limitations": ["需要检查是否有 finally 块关闭"]
+  },
+  {
+    "rule_id": "JAVA_DEPR_001",
+    "rule_name": "使用已弃用的 API",
+    "category": "Deprecation",
+    "severity": "low",
+    "description": "检测使用 @Deprecated 标记的 API",
+    "pattern": "(new\\s+Date\\s*\\(\\s*\\)|new\\s+Integer\\s*\\(|new\\s+Long\\s*\\(|new\\s+Boolean\\s*\\()",
+    "pattern_explanation": "匹配使用已弃用的包装类构造函数",
+    "suggested_fix": "使用 valueOf 方法或新的 API",
+    "fix_example": {
+      "before": "Integer num = new Integer(123);",
+      "after": "Integer num = Integer.valueOf(123);"
+    },
+    "limitations": ["某些旧代码可能需要保持兼容"]
+  },
+  {
+    "rule_id": "JAVA_CONF_001",
+    "rule_name": "硬编码配置值",
+    "category": "Configuration",
+    "severity": "medium",
+    "description": "检测硬编码的配置值（端口、URL、超时等）",
+    "pattern": "(host|port|url|timeout|retry)\\s*[=:]\\s*[\"']?[0-9]+[\"']?|[\"']http://[\"']",
+    "pattern_explanation": "匹配硬编码的端口、URL 等配置",
+    "suggested_fix": "使用配置文件或环境变量",
+    "fix_example": {
+      "before": "int port = 8080;",
+      "after": "int port = Integer.parseInt(System.getenv().getOrDefault(\"SERVER_PORT\", \"8080\"));"
+    },
+    "limitations": ["默认值可能是合理的"]
+  }
+]

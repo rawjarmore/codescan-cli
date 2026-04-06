@@ -1,0 +1,68 @@
+# LLM 配置
+# 注意：请配置你自己的 LLM API 信息
+llm:
+  base_url: "${LLM_BASE_URL}"      # 从环境变量读取或使用实际值
+  api_key: "${LLM_API_KEY}"        # 从环境变量读取或使用实际值
+  model_name: "${LLM_MODEL_NAME}"  # 从环境变量读取或使用实际值
+  timeout: 120
+  max_retries: 3
+  retry_delay: 1.0
+
+# 批处理配置
+batch:
+  max_tokens_per_batch: 8000    # 每批最大 token 数
+  max_matches_per_batch: 20     # 每批最大匹配数
+  context_lines: 5              # 保留的上下文行数
+  concurrent_batches: 3         # 并发批次数
+  max_concurrent_files: 3       # 最大并发文件数（LLM 调用）
+
+# 扫描配置
+scan:
+  default_extensions:
+    - .py
+    - .java
+    - .js
+    - .ts
+    - .go
+    - .rs
+    - .cpp
+    - .c
+    - .h
+    - .cs
+    - .php
+    - .rb
+  
+  ignore_dirs:
+    - node_modules
+    - .git
+    - __pycache__
+    - vendor
+    - build
+    - dist
+    - .venv
+    - venv
+    - env
+    - .idea
+    - .vscode
+  
+  ignore_files:
+    - "*.min.js"
+    - "*.min.css"
+    - "*.bundle.js"
+    - "*.lock"
+  
+  max_workers: 4                # 并行扫描进程数
+  max_file_size_mb: 5.0         # 最大文件大小限制
+
+# 缓存配置
+cache:
+  enabled: true                 # 是否启用缓存
+  cache_dir: ".code_scanner_cache"
+  max_age_days: 30              # 缓存有效期（天）
+
+# 输出配置
+output:
+  base_dir: "./output"          # 输出目录
+  keep_snapshots: true          # 是否保留正则匹配快照
+  max_history: 50               # 最大历史记录数
+  report_format: "markdown"     # 报告格式：markdown/html/json
