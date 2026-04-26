@@ -62,7 +62,7 @@ cache:
 
 # 输出配置
 output:
-  base_dir: "./output"          # 输出目录
+  base_dir: "./reports"         # 扫描报告统一存放目录
   keep_snapshots: true          # 是否保留正则匹配快照
   max_history: 50               # 最大历史记录数
   report_format: "markdown"     # 报告格式：markdown/html/json

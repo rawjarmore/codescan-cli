@@ -36,14 +36,17 @@ class SemanticRuleManager:
         return self.rules
 
     def _load_rules_file(self, file_path: Path):
-        """加载单个语义规则文件"""
+        """加载单个语义规则文件
+        
+        支持统一格式（non_extractable_patterns）和多种传统格式
+        """
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
 
             # 支持多种格式
             if isinstance(data, dict):
-                # 格式1: {"non_extractable_patterns": [...]}
+                # 格式1: 统一格式 {"non_extractable_patterns": [...]}
                 if "non_extractable_patterns" in data:
                     for rule_data in data["non_extractable_patterns"]:
                         self._add_rule_original_format(rule_data)

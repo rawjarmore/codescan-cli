@@ -22,7 +22,10 @@ class RuleManager:
         self.invalid_rules: List[Tuple[str, str]] = []  # (rule_id, error_message)
 
     def load_rules(self) -> Dict[str, Rule]:
-        """加载规则文件"""
+        """加载规则文件
+        
+        支持统一格式（extractable_patterns）和传统格式（规则列表）
+        """
         path = Path(self.rules_path)
 
         if not path.exists():
@@ -41,10 +44,19 @@ class RuleManager:
         return self.rules
 
     def _load_rules_file(self, file_path: Path):
-        """加载单个规则文件"""
+        """加载单个规则文件
+        
+        支持统一格式（extractable_patterns）和传统格式
+        """
         try:
             with open(file_path, "r", encoding="utf-8") as f:
                 data = json.load(f)
+
+            # 支持统一格式：{"extractable_patterns": [...]}
+            if isinstance(data, dict) and "extractable_patterns" in data:
+                for rule_data in data["extractable_patterns"]:
+                    self._add_rule(rule_data)
+                return
 
             # 支持单个规则或规则列表
             if isinstance(data, dict):

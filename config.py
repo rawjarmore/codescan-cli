@@ -84,7 +84,7 @@ class CacheConfig:
 class OutputConfig:
     """输出配置"""
 
-    base_dir: str = "./output"
+    base_dir: str = "./reports"      # 扫描报告统一存放在 reports/ 目录下
     keep_snapshots: bool = True
     max_history: int = 50
     report_format: str = "markdown"  # markdown/html/json

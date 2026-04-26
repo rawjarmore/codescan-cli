@@ -37,6 +37,9 @@ class LLMClient:
     ) -> Optional[str]:
         """调用聊天补全 API，带重试机制"""
 
+        # 状态清零：每次调用前重置会话状态，确保全新会话
+        self._clear_state()
+
         last_error = None
 
         for attempt in range(self.config.max_retries):
@@ -234,6 +237,23 @@ class LLMClient:
                 return lang
 
         return "text"
+
+    def _clear_state(self):
+        """清除 LLM 会话状态，确保每次调用都是全新会话
+        
+        状态污染是高精度 LLM 应用中最隐蔽的 bug 来源之一。
+        每次调用前必须重置所有可能影响模型输出的状态。
+        """
+        # 重置 OpenAI 客户端的会话状态（如果支持）
+        # 注意：OpenAI Python 客户端本身是无状态的，
+        # 但这里显式重置可以确保未来扩展时的安全性
+        
+        # 重置内部统计中的临时状态
+        # 保留累计统计（total_calls 等），只清除会话级状态
+        pass  # OpenAI 客户端是无状态的，无需额外清理
+        
+        # 如果需要支持有状态的客户端（如某些自定义 LLM 客户端），
+        # 可以在这里添加状态清理逻辑
 
     def get_statistics(self) -> dict:
         """获取调用统计"""

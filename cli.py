@@ -28,8 +28,12 @@ from utils.file_cache import FileCache
 from utils.metrics import MetricsCollector
 
 
-def create_output_dir(base_dir: str = "./output") -> str:
-    """创建输出目录"""
+def create_output_dir(base_dir: str = "./reports") -> str:
+    """创建输出目录
+    
+    扫描报告统一存放在 reports/ 目录下，每个扫描生成一个独立的 .md 文件。
+    文件名格式: report_{timestamp}_{repo_name}.md
+    """
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
     output_dir = os.path.join(base_dir, f"scan_{timestamp}")
     os.makedirs(output_dir, exist_ok=True)
@@ -59,6 +63,9 @@ def run_scan(args):
 
     # 初始化输出目录
     output_dir = create_output_dir(args.output or config.output.base_dir)
+    
+    # 记录扫描时间戳用于报告文件名
+    timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
 
     # 存储所有结果
     regex_analysis_results = []
@@ -264,9 +271,13 @@ def run_scan(args):
         output_format=config.output.report_format,
     )
 
-    # 保存报告
+    # 保存报告（每个扫描生成一个独立的 .md 文件）
     report_ext = "md" if config.output.report_format == "markdown" else "json"
-    report_path = os.path.join(output_dir, f"report.{report_ext}")
+    
+    # 生成报告文件名：report_{timestamp}_{repo_name}.md
+    repo_name = os.path.basename(os.path.normpath(args.codebase))
+    report_filename = f"report_{timestamp}_{repo_name}.{report_ext}"
+    report_path = os.path.join(output_dir, report_filename)
     generator.save_report(report, report_path)
 
     # 保存分析结果 JSON
