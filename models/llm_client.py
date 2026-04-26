@@ -18,8 +18,19 @@ class LLMClient:
 
     def __init__(self, config: LLMConfig):
         self.config = config
+        
+        # 禁用所有网络代理，确保直接连接
+        # 移除环境变量中的代理设置
+        for proxy_var in ['HTTP_PROXY', 'HTTPS_PROXY', 'http_proxy', 'https_proxy', 
+                          'ALL_PROXY', 'all_proxy', 'NO_PROXY', 'no_proxy']:
+            os.environ.pop(proxy_var, None)
+        
+        # 创建客户端时明确禁用代理
         self.client = OpenAI(
-            base_url=config.base_url, api_key=config.api_key, timeout=config.timeout
+            base_url=config.base_url,
+            api_key=config.api_key,
+            timeout=config.timeout,
+            http_client=None,  # 使用默认的 httpx 客户端，不经过任何代理
         )
 
         # 统计
@@ -35,7 +46,10 @@ class LLMClient:
         max_tokens: int = 4096,
         response_format: Optional[Dict] = None,
     ) -> Optional[str]:
-        """调用聊天补全 API，带重试机制"""
+        """调用聊天补全 API，带重试机制
+        
+        注意：所有调用均不经过任何网络代理，直接连接 LLM 服务
+        """
 
         # 状态清零：每次调用前重置会话状态，确保全新会话
         self._clear_state()
@@ -56,6 +70,7 @@ class LLMClient:
                 if response_format:
                     kwargs["response_format"] = response_format
 
+                # 直接调用，不经过任何代理
                 response = self.client.chat.completions.create(**kwargs)
 
                 # 统计 token 使用
